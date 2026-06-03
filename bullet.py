@@ -1,12 +1,11 @@
 import pygame
-from pygame.sprite import Sprite
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from alien_invasion import AlienInvasion
 
 
-class Bullet(Sprite):
+class Bullet(pygame.sprite.Sprite):
     """管理飞船所发射子弹"""
 
     def __init__(self, ai_game: AlienInvasion):
