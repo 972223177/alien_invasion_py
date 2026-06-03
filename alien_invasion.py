@@ -1,4 +1,5 @@
 import sys
+from time import sleep
 
 import pygame
 
@@ -6,6 +7,8 @@ from settings import Settings
 from ship import Ship
 from bullet import Bullet
 from alien import Alien
+from game_stats import GameStats
+from button import Button
 
 
 class AlienInvasion:
@@ -20,20 +23,29 @@ class AlienInvasion:
         self.screen = pygame.display.set_mode((self.settings.screen_width, self.settings.screen_height))
         # 标题
         pygame.display.set_caption("Alien Invasion")
+        # 游戏启动后处于活动状态
 
+        self.stats = GameStats(self)
         self.ship = Ship(self)
         self.bullets = pygame.sprite.Group()
         self.aliens = pygame.sprite.Group()
 
         self._create_fleet()
 
+        self.game_active = False
+
+        # 按钮
+        self.play_button = Button(self, "Play")
+
     def run_game(self):
         """开始游戏的主循环"""
         while True:
             self._check_events()
-            self.ship.update()
-            self._update_bullets()
-            self._update_aliens()
+            if self.game_active:
+                self.ship.update()
+                self._update_bullets()
+                self._update_aliens()
+
             self._update_screen()
             # 尽量保持60帧，后续可以调整，如果不稳定，可以不使用clock，直接
             # 通过调整游戏设置来让game在对应的系统中平稳运行
@@ -44,20 +56,84 @@ class AlienInvasion:
         self.bullets.update()
         self._del_outer_bullet()
 
+        self._check_bullet_alien_collisions()
+
+    def _check_bullet_alien_collisions(self) -> None:
+        # 检查子弹是否击中外星人，如果击中，删除对应的子弹和外星人
+        # groupcollide 返回碰撞的两个精灵组，map格式
+        collisions = pygame.sprite.groupcollide(self.bullets, self.aliens, True, True)
+        if not self.aliens:
+            # 删除现有的子弹并创建一个新的外星舰队
+            self.bullets.empty()
+            self._create_fleet()
+            self.settings.increase_speed()
+
     def _update_aliens(self) -> None:
         """检查是否有外星人位于屏幕边缘，并更新外星舰队的位置"""
         self._check_fleet_edges()
         self.aliens.update()
+        # 检测外星人和非床之间的碰撞
+        if pygame.sprite.spritecollideany(self.ship, self.aliens):
+            self._ship_hit()
+        # 检查是否到了底部
+        self._check_alien_bottom()
+
+    def _ship_hit(self) -> None:
+        """响应飞船和外星人的碰撞"""
+        if self.stats.ships_left > 0:
+            # 将ship_left减1
+            self.stats.ships_left -= 1
+            # 清空外星人列表和子弹列表
+            self.bullets.empty()
+            self.aliens.empty()
+            # 创建一个新的外星舰队，并将飞船放在屏幕底部中央
+            self._create_fleet()
+            self.ship.center_ship()
+            sleep(.5)
+        else:
+            self.game_active = False
+            pygame.mouse.set_visible(True)
+
+    def _check_alien_bottom(self):
+        """检查是否有外星人到达了屏幕的下边缘"""
+        for alienSprite in self.aliens.sprites():
+            if alienSprite.rect.bottom >= self.settings.screen_height:
+                # 像飞船被撞倒一样进行处理
+                self._ship_hit()
+                break
 
     def _check_events(self) -> None:
         """监听键盘和鼠标事件"""
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 sys.exit()
+            elif event.type == pygame.MOUSEBUTTONDOWN:
+                mouse_pos = pygame.mouse.get_pos()
+                self._check_play_button(mouse_pos)
             elif event.type == pygame.KEYDOWN:
                 self._check_keydown_events(event)
             elif event.type == pygame.KEYUP:
                 self._check_keyup_events(event)
+
+    def _check_play_button(self, mouse_pos: tuple) -> None:
+        """在玩家单击play按钮时开始新游戏"""
+        button_clicked = self.play_button.rect.collidepoint(mouse_pos)
+        if button_clicked and not self.game_active:
+            # 还原游戏设置
+            self.settings.initialize_dynamic_setting()
+            # 重制游戏的统计信息
+            self.stats.reset_stats()
+
+            self.game_active = True
+            # 清空外星人列表和子弹
+            self.bullets.empty()
+            self.aliens.empty()
+            # 创建一个新的外星舰队，并将飞船放在屏幕底部中央
+            self._create_fleet()
+            self.ship.center_ship()
+
+            # 隐藏光标
+            pygame.mouse.set_visible(False)
 
     def _check_keydown_events(self, event: pygame.event.Event) -> None:
         """监听按下的事件"""
@@ -89,7 +165,7 @@ class AlienInvasion:
     def _change_fleet_direction(self) -> None:
         """将整个外星舰队向下移动，并改变他们的方向"""
         for alienSprite in self.aliens.sprites():
-            alienSprite.rect.y += self.settings.fleet_direction
+            alienSprite.rect.y += self.settings.fleet_drop_speed
         self.settings.fleet_direction *= -1
 
     def _fire_bullet(self) -> None:
@@ -139,6 +215,8 @@ class AlienInvasion:
             bullet.draw_bullet()
         self.ship.blitme()
         self.aliens.draw(self.screen)
+        if not self.game_active:
+            self.play_button.draw_button()
         # 让最近绘制的屏幕可见
         pygame.display.flip()
 

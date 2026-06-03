@@ -6,10 +6,11 @@ if TYPE_CHECKING:
     from alien_invasion import AlienInvasion
 
 
-class Ship:
+class Ship(pygame.sprite.Sprite):
     """管理飞船的类"""
 
     def __init__(self, ai_game: AlienInvasion):
+        super().__init__()
         """初始化飞船并设置其初始化位置"""
         self.screen = ai_game.screen
         self.screen_rect = ai_game.screen.get_rect()
@@ -40,3 +41,8 @@ class Ship:
 
         # 更新飞船矩形的x
         self.rect.x = self.x
+
+    def center_ship(self):
+        """将飞船放在屏幕底部的中央"""
+        self.rect.midbottom = self.screen_rect.midbottom
+        self.x = float(self.rect.x)
