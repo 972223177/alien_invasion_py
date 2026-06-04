@@ -9,6 +9,7 @@ from bullet import Bullet
 from alien import Alien
 from game_stats import GameStats
 from button import Button
+from scoreboard import Scoreboard
 
 
 class AlienInvasion:
@@ -26,6 +27,7 @@ class AlienInvasion:
         # 游戏启动后处于活动状态
 
         self.stats = GameStats(self)
+        self.sb = Scoreboard(self)
         self.ship = Ship(self)
         self.bullets = pygame.sprite.Group()
         self.aliens = pygame.sprite.Group()
@@ -62,11 +64,20 @@ class AlienInvasion:
         # 检查子弹是否击中外星人，如果击中，删除对应的子弹和外星人
         # groupcollide 返回碰撞的两个精灵组，map格式
         collisions = pygame.sprite.groupcollide(self.bullets, self.aliens, True, True)
+        if collisions:
+            for aliens in collisions.values():
+                self.stats.score += self.settings.alien_points * len(aliens)
+            self.sb.prep_score()
+            self.sb.check_high_score()
         if not self.aliens:
             # 删除现有的子弹并创建一个新的外星舰队
             self.bullets.empty()
             self._create_fleet()
             self.settings.increase_speed()
+
+            # 提高等级
+            self.stats.level += 1
+            self.sb.prep_level()
 
     def _update_aliens(self) -> None:
         """检查是否有外星人位于屏幕边缘，并更新外星舰队的位置"""
@@ -83,6 +94,7 @@ class AlienInvasion:
         if self.stats.ships_left > 0:
             # 将ship_left减1
             self.stats.ships_left -= 1
+            self.sb.prep_ships()
             # 清空外星人列表和子弹列表
             self.bullets.empty()
             self.aliens.empty()
@@ -123,6 +135,9 @@ class AlienInvasion:
             self.settings.initialize_dynamic_setting()
             # 重制游戏的统计信息
             self.stats.reset_stats()
+            self.sb.prep_score()
+            self.sb.prep_level()
+            self.sb.prep_ships()
 
             self.game_active = True
             # 清空外星人列表和子弹
@@ -180,9 +195,9 @@ class AlienInvasion:
             if bullet.rect.bottom <= 0:
                 self.bullets.remove(bullet)
         # 剩下的子弹
-        remaining_size = len(self.bullets.sprites())
-        if remaining_size > 0:
-            print("子弹数量：", remaining_size)
+        # remaining_size = len(self.bullets.sprites())
+        # if remaining_size > 0:
+        #     print("子弹数量：", remaining_size)
 
     def _create_fleet(self) -> None:
         """创建一个外星人舰队"""
@@ -215,6 +230,8 @@ class AlienInvasion:
             bullet.draw_bullet()
         self.ship.blitme()
         self.aliens.draw(self.screen)
+        self.sb.show_score()
+
         if not self.game_active:
             self.play_button.draw_button()
         # 让最近绘制的屏幕可见

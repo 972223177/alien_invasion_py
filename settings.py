@@ -29,7 +29,13 @@ class Settings:
         # 增加游戏速度的阶梯度
         self.speedup_scale = 1.1
 
+        # 记分设置
+        self.alien_points = 50
+        # 外星人分数的提高膨胀系数
+        self.score_scale = 1.5
+
         self.initialize_dynamic_setting()
+
 
     def initialize_dynamic_setting(self):
         """初始化随游戏进行而变化的设置"""
@@ -45,3 +51,6 @@ class Settings:
         self.ship_speed *= self.speedup_scale
         self.bullet_speed *= self.speedup_scale
         self.alien_speed *= self.speedup_scale
+
+        self.alien_points = int(self.alien_points * self.speedup_scale)
+        print("分数膨胀系数：",self.alien_points)
